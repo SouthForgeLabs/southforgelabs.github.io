@@ -1,0 +1,80 @@
+# Continuous integration. Third-party actions are pinned by commit SHA (tag in comment).
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Least privilege: the workflow only needs to read the code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate files and links
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - name: Validate YAML, JSON, TOML and SVG syntax
+        run: |
+          pip install --quiet pyyaml==6.0.2
+          python3 - <<'PY'
+          import json, pathlib, sys, tomllib, xml.etree.ElementTree as ET
+          import yaml
+
+          errors = 0
+          for path in pathlib.Path(".").rglob("*"):
+              if ".git" in path.parts or not path.is_file():
+                  continue
+              try:
+                  if path.suffix in {".yml", ".yaml"}:
+                      list(yaml.safe_load_all(path.read_text(encoding="utf-8")))
+                  elif path.suffix == ".json":
+                      json.loads(path.read_text(encoding="utf-8"))
+                  elif path.suffix == ".toml":
+                      tomllib.loads(path.read_text(encoding="utf-8"))
+                  elif path.suffix == ".svg":
+                      ET.parse(path)
+                  else:
+                      continue
+                  print(f"ok    {path}")
+              except Exception as exc:  # report every broken file, then fail
+                  errors += 1
+                  print(f"ERROR {path}: {exc}")
+          sys.exit(1 if errors else 0)
+          PY
+
+      - name: Check internal links (offline)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+        with:
+          args: --offline --no-progress --include-fragments './**/*.md' './**/*.html'
+          fail: true
+          jobSummary: true
+
+  html:
+    name: Validate HTML
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+      - name: html-validate
+        run: npx --yes html-validate@11.25.0 index.html 404.html

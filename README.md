@@ -1,5 +1,7 @@
 # SouthForge Labs website
 
+[![CI](https://github.com/SouthForgeLabs/southforgelabs.github.io/actions/workflows/ci.yml/badge.svg)](https://github.com/SouthForgeLabs/southforgelabs.github.io/actions/workflows/ci.yml)
+
 Static website for GitHub Pages, served from the repository root on the `main` branch. The `.nojekyll` file disables Jekyll processing.
 
 ## Preview locally
